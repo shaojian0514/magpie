@@ -1036,6 +1036,19 @@ line (`untagged`). A finished file's answer is cached by path; a growing
 every list (`/api/sessions`, `/manage`, `/one`, the stats summaries); a session
 with no saved Desktop name or recorded text keeps its id as title.
 
+Cowork's native sessions (`claude-desktop`, under
+`local-agent-mode-sessions/*/*/local_*/.claude/projects`) are read through
+the same transcript parser as Claude Code's, including their subagents.
+They are marked readable in the Sessions list and included in direct and
+cross-session text search. Their JSONL files are indexed incrementally.
+The `Reads("claude-desktop")` consent gate still applies to listing,
+transcript reads and search, including a session retained before consent
+was revoked. Desktop's Code-tab sessions stay `Agent: claude` with
+`App: claude-desktop` as described above.
+Verification: `TestCoworkTranscript`, `TestCoworkTranscriptSearch`,
+`TestCoworkSubagentTranscript`, `TestCoworkTranscriptConsent`,
+`TestEveryListedAgentHasATranscriptOrIsNamed`.
+
 `GET /api/sessions/search?agent=&q=` finds an agent's sessions by what was said
 in them, for the Sessions page's filter. The query is lowered and its spaces
 made one (`sessions.NeedleOf`); under 2 runes it searches nothing. Native

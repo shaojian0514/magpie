@@ -699,7 +699,7 @@ func saidSessions() []saidSession {
 // saidGrows: a session whose file is only added to, line by line.
 func saidGrows(s Session) bool {
 	switch s.Agent {
-	case "claude", "qoder", "qoder-cn", "codex":
+	case "claude", "claude-desktop", "qoder", "qoder-cn", "codex":
 		return !packed(s.Path) && linesFile(s)
 	}
 	return false
