@@ -8281,13 +8281,15 @@ function routingPage(part) {
   // planMember: one member of the shared group, and what it is here: a
   // click picks another provider's same model, or leaves it out
   const planGroup = {}; // no group of the user's: a member as magpie names it
+  const planMemberLabel = (m) => memberLabel(planGroup, m.here) + (m.off ? " · " + t("Switched off") : "");
   function planMember(m, at) {
-    const row = el("div", "rt-gimp-m" + (m.here ? "" : " out"));
+    const row = el("div", "rt-gimp-m" + (m.here && !m.off ? "" : " out"));
     row.dataset.shared = m.shared;
     row.append(el("i", "dot"), el("code", "from", m.shared), el("span", "to-arrow", "→"));
-    const picks = [...new Set([m.here, ...(m.same || [])].filter(Boolean))];
+    const same = m.same || [];
+    const picks = [...new Set((m.off ? [...same, m.here] : [m.here, ...same]).filter(Boolean))];
     const wanted = at.use && m.shared in at.use;
-    const said = m.here ? memberLabel(planGroup, m.here) : t(wanted ? "Left out" : "Not in your magpie");
+    const said = m.here ? planMemberLabel(m) : t(wanted ? "Left out" : "Not in your magpie");
     if (!picks.length && !wanted) { row.append(el("span", "to none", said)); return row; }
     const b = el("button", "text rt-gimp-pick", "");
     b.type = "button";
@@ -8302,7 +8304,7 @@ function routingPage(part) {
       // what it would be with no pick of the user's: the same model here
       const all = [...new Set([...picks, ...(m.same || [])])];
       openRowMenu(b, [
-        ...all.map((id) => ({ name: memberLabel(planGroup, id), literal: true, icon: id === m.here ? CHECK : "", run: () => set(id) })),
+        ...all.map((id) => ({ name: id === m.here ? planMemberLabel(m) : memberLabel(planGroup, id), literal: true, icon: id === m.here ? CHECK : "", run: () => set(id) })),
         { name: "Leave out", icon: m.here ? "" : CHECK, sep: all.length > 0, run: () => set("") },
       ]);
     };
@@ -8904,9 +8906,9 @@ function routingPage(part) {
     // stage, which shows them, folded
     const list = el("div", "rt-gimp-list rt-gal-models");
     for (const m of plan ? plan.members : (c.members || []).map((shared) => ({ shared, wait: true }))) {
-      const row = el("div", "rt-gimp-m" + (m.wait ? " wait" : m.here ? "" : " out"));
+      const row = el("div", "rt-gimp-m" + (m.wait ? " wait" : m.here && !m.off ? "" : " out"));
       row.append(el("i", "dot"), el("code", "from", m.shared));
-      if (!m.wait) row.append(el("span", "to-arrow", "→"), el("span", "to" + (m.here ? "" : " none"), m.here ? memberLabel(planGroup, m.here) : t("Not in your magpie")));
+      if (!m.wait) row.append(el("span", "to-arrow", "→"), el("span", "to" + (m.here ? "" : " none"), m.here ? planMemberLabel(m) : t("Not in your magpie")));
       list.append(row);
     }
     if (flow) {

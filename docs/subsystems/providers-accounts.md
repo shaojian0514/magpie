@@ -1081,3 +1081,20 @@ real `~/.codex`, `~/.claude`, `~/.config/gcloud` or `~/.config/magpie` files.
 Vertex AI's tests send Vertex AI, Google's token endpoint and IAM Credentials
 to a server of their own (`VertexForTest`). Check a change
 against real accounts in a sandbox HOME, as [Code standards](../code-standards.md#acceptance-criteria) describes.
+
+
+## Shared group import availability
+
+`PlanImport` keeps a member on a provider the user switched off, as
+`ImportShared` does: the user can import it and enable the provider later.
+`PlanMember.Off` (`off` in JSON) reports that the selected `here` provider is switched off;
+it is omitted otherwise, including a member the user left out. The preview
+and the gallery's model list show the off state instead of a ready dot.
+The picker offers `same` (the existing on-provider catalog) before an off
+`here`, while preserving the user's choice. Selecting another provider or
+enabling the selected provider recomputes the state on the next preview.
+Group references retain their existing behavior; this flag describes the
+member's provider, not the group's own disabled members.
+
+Verification: `TestPlanImportOffProvider`, `TestPlanImportThenUse`,
+`group-import-replace.test.cjs`, `gallery-flow.test.cjs`.

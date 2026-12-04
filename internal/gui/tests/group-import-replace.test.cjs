@@ -16,6 +16,7 @@ const assets = path.resolve(__dirname, "../assets");
 const models = [
   { id: "a/m", name: "m", providerName: "A", icon: "generic" },
   { id: "a/x", name: "x", providerName: "A", icon: "generic" },
+  { id: "b/x", name: "x", providerName: "B", icon: "generic" },
 ];
 const info = (ids) => ids.map((id) => ({ id, ready: true }));
 const group = (id, name, members, more = {}) => ({ id, name, members, ready: true, memberInfo: info(members), ...more });
@@ -63,7 +64,7 @@ function serve(lang, posts) {
       try { x = JSON.parse(b.text.slice(a, z + 1)); } catch {}
       if (x?.magpie !== "routing-group") return r.fulfill({ status: 400, json: { error: "this is not a routing group shared from magpie", code: "share", share: "not_shared", format: "0", models: "" } });
       const replaces = b.replace && x.group.id.toLowerCase() === "one" ? "one" : undefined;
-      return json({ text: JSON.stringify(x), source: null, plan: { name: x.group.name, members: x.group.members.map((m) => ({ shared: m, here: m })), replaces }, into: "" });
+      return json({ text: JSON.stringify(x), source: null, plan: { name: x.group.name, members: x.group.members.map((m) => { const here = b.use?.[m] ?? m; return { shared: m, here, off: x.group.id === "off" && here === "a/x", same: x.group.id === "off" ? ["b/x"] : [] }; }), replaces }, into: "" });
     }
     if (url.pathname === "/api/groups/import") {
       const { text } = JSON.parse(r.request().postData() || "{}");
@@ -157,6 +158,50 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           const missing = await page.evaluate(([l, ks]) => ks.filter((k) => !I18N[l][k]), [lang, keys]);
           assert.deepEqual(missing, [], `every string has its ${lang}`);
         }
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+  }
+}
+
+// An off provider stays selectable, but is not shown as ready and comes
+// after online alternatives. The fixture is PlanImport's wire shape.
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  for (const lang of Object.keys(words)) {
+    test(`${engine} ${lang}: import preview names an off provider and offers an online alternative first`, async () => {
+      const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+      try {
+        const page = await (await browser.newContext({ viewport: { width: 1100, height: 900 }, reducedMotion: "reduce" })).newPage();
+        page.setDefaultTimeout(10000);
+        const errors = [], posts = [];
+        page.on("pageerror", (e) => { if (!/^ResizeObserver loop/.test(e.message)) errors.push(e.message); });
+        await page.route("**/*", serve(lang, posts));
+        await page.goto("http://magpie.test/?view=groups");
+        await page.locator(".rt-gimportbtn").click();
+        await page.locator(".rt-gimport-text").fill(shared("off"));
+        await page.locator(".rt-gimport-go").click();
+        const row = page.locator('.rt-gimp-m[data-shared="a/x"]');
+        await row.waitFor();
+        const off = await page.evaluate(() => t("Switched off"));
+        for (const width of [1100, 420]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert(await row.evaluate((r) => r.classList.contains("out")), "off provider still shown ready");
+          assert((await row.textContent()).includes(off), "off state not visible");
+          const box = await row.boundingBox();
+          assert(box.x >= 0 && box.x + box.width <= width, "preview row runs past the window");
+        }
+        await row.locator("button").click();
+        const menu = page.locator(".row-menu:visible");
+        await menu.waitFor();
+        const choices = menu.locator("button");
+        assert((await choices.nth(0).textContent()).includes("B"), "online alternative is not first");
+        assert((await choices.nth(1).textContent()).includes(off), "the current off option is not labelled");
+        await choices.nth(0).click();
+        await page.waitForFunction(() => !document.querySelector('.rt-gimp-m[data-shared="a/x"]')?.classList.contains("out"));
+        assert(!(await row.textContent()).includes(off), "off state survived selecting the online provider");
+        assert.equal(posts.filter((p) => p[0] === "import").length, 0, "preview imported before confirmation");
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();

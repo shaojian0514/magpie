@@ -25,9 +25,11 @@ const models = [
 const info = (ids) => ids.map((id) => ({ id, ready: true }));
 const card = (id, title, members, more) => ({ id, url: `https://usemagpie.ai/g/${id}`, title, author: "ann", version: 1, members, routing: "order", likes: 0, here: 1, ...more });
 const RULED = card("g1", "Ruled", ["custom/y", "a/x"], { rules: 2 });
+const OFF = card("off", "Off provider", ["a/x"], {});
 const SPREAD = card("g2", "Spread", ["a/x", "b/z", "custom/y"], {});
 const RULES = [{ intent: "Writes or changes code. Anything else is not this.", use: "custom/y" }, { images: true, use: "a/x" }];
 const PREVIEW = {
+  off: { plan: { name: "Off provider", members: [{ shared: "a/x", here: "a/x", off: true }] }, group: { name: "Off provider", members: ["a/x"] } },
   g1: {
     plan: { name: "Ruled", routing: "order", members: [{ shared: "custom/y", here: "" }, { shared: "a/x", here: "a/x" }], rules: 2 },
     group: { name: "Ruled", members: ["custom/y", "a/x"], routing: "order", classifier: "a/x", rules: RULES },
@@ -54,7 +56,7 @@ function serve(lang) {
     }
     if (url.pathname === "/api/gateway/history") return json({ cut: false, days: [], routes: [] });
     if (url.pathname === "/api/groups") return json({ models, pools: [], deciders: [], found: true, groups: [{ id: "mine", name: "Mine", members: ["a/x", "b/z"], ready: true, memberInfo: info(["a/x", "b/z"]) }], links: {}, from: {} });
-    if (url.pathname === "/api/groups/community") return json({ groups: [RULED, SPREAD], more: false });
+    if (url.pathname === "/api/groups/community") return json({ groups: [RULED, SPREAD, OFF], more: false });
     if (url.pathname === "/api/groups/preview") {
       const p = PREVIEW[body().source];
       return json({ text: "", source: body().source, into: "", plan: p.plan, shared: { magpie: "routing-group", version: 1, group: p.group } });
@@ -205,6 +207,28 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(await rows.nth(0).locator("> em").textContent(), await say("rate limited"));
       assert.equal(await flow.locator(".rt-gf-cap").textContent(), await say("{m} is rate limited. magpie passes the request on; your agent never sees the error.", { m: "Ex" }));
       assert.equal(await rows.nth(0).getAttribute("role"), null, "a model's row reads as a button with no rule to open");
+      assert.deepEqual(errors, []);
+    });
+  }
+}
+
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  for (const lang of LANGS) {
+    test(`${engine} ${lang}: the gallery names an off provider without a ready dot`, async (t) => {
+      const { page, view, errors, say } = await open(t, engine, lang, "off-provider", { reducedMotion: "reduce" });
+      await view.locator('.rt-gal-card[data-id="off"]').click();
+      const list = view.locator(".rt-gal-models");
+      const row = list.locator(".rt-gimp-m").first();
+      await row.waitFor({ state: "attached" });
+      if (await list.isHidden()) await view.locator("button.rt-gal-sub").click();
+      await row.waitFor();
+      for (const width of [1100, 420]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert(await row.evaluate((r) => r.classList.contains("out")), "off provider still has a ready dot");
+        assert((await row.textContent()).includes(await say("Switched off")), "gallery hides the off state");
+        const box = await row.boundingBox();
+        assert(box.x >= 0 && box.x + box.width <= width, "gallery model runs past the window");
+      }
       assert.deepEqual(errors, []);
     });
   }

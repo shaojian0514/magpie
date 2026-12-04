@@ -241,6 +241,9 @@ type PlanMember struct {
 	Shared string   `json:"shared"`
 	Here   string   `json:"here,omitempty"`
 	Same   []string `json:"same,omitempty"`
+	// Off says Here names a provider the user switched off. It stays a
+	// valid import target; Same offers the on providers' alternatives.
+	Off bool `json:"off,omitempty"`
 }
 
 // PlanImport is ImportShared's ImportPlan, saving nothing.
@@ -269,6 +272,11 @@ func PlanImport(s SharedGroup, use map[string]string, over bool) ImportPlan {
 			pm.Here = usedHere(entries, all, to)
 		}
 		pm.Same = sameHere(entries, m)
+		if pid, _, ok := strings.Cut(pm.Here, "/"); ok && pid+"/" != GroupPrefix {
+			if p, err := Find(pid); err == nil {
+				pm.Off = p.Off
+			}
+		}
 		plan.Members = append(plan.Members, pm)
 	}
 	return plan
